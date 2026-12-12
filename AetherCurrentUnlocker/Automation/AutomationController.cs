@@ -349,11 +349,19 @@ internal sealed class AutomationController : IDisposable
 
         IGameObject? player = objects.LocalPlayer;
         bool inActiveTerritory = player != null && clientState.TerritoryType == activeTerritory.TerritoryId;
-        var nearbyTargets = new List<(float DistanceSquared, FieldCurrent? Field, ushort? Quest)>();
+        TravelDistances? distances = null;
+        float Score(Vector3 target)
+        {
+            distances ??= new TravelDistances(player!.Position, conditions[ConditionFlag.Swimming],
+                data.ScanAetherytes(activeTerritory.TerritoryId));
+            return distances.Value.Score(target);
+        }
+
+        var nearbyTargets = new List<(float Score, FieldCurrent? Field, ushort? Quest)>(pendingFields.Count + pendingQuests.Count);
         foreach (FieldCurrent field in pendingFields)
         {
             float distance = inActiveTerritory
-                ? EstimateTravelScore(player!.Position, field.Position, activeTerritory.TerritoryId)
+                ? Score(field.Position)
                 : 0f; // 別エリアからは従来どおりフィールド対象を先に選び、通常テレポする。
             nearbyTargets.Add((distance, field, null));
         }
@@ -364,12 +372,12 @@ internal sealed class AutomationController : IDisposable
             float distance = questionable.IsAccepted(id)
                 ? 0f
                 : inActiveTerritory && questStart.HasValue
-                    ? EstimateTravelScore(player!.Position, questStart.Value, activeTerritory.TerritoryId)
+                    ? Score(questStart.Value)
                     : float.PositiveInfinity;
             nearbyTargets.Add((distance, null, id));
         }
 
-        foreach (var nearby in nearbyTargets.OrderBy(x => x.DistanceSquared))
+        foreach (var nearby in nearbyTargets.OrderBy(x => x.Score))
         {
             if (nearby.Field != null)
             {
@@ -453,7 +461,7 @@ internal sealed class AutomationController : IDisposable
             if (DateTime.UtcNow < nextActionAt)
                 return;
 
-            if (aetheryteCandidates.Count == 0)
+            if (aetheryteCandidates.Count == 0 && departurePlanTask == null)
                 aetheryteCandidates = data.FindUnlockedAetherytesByDistance(target.TerritoryId, target.Position);
 
             if (clientState.TerritoryType == target.TerritoryId && !departureSelectionComplete)
@@ -950,20 +958,6 @@ internal sealed class AutomationController : IDisposable
         float dx = from.X - to.X;
         float dz = from.Z - to.Z;
         return MathF.Sqrt(dx * dx + dz * dz);
-    }
-
-    private float EstimateTravelScore(Vector3 currentPosition, Vector3 targetPosition, uint territoryId)
-    {
-        float currentScore = HorizontalDistance(currentPosition, targetPosition);
-        if (conditions[ConditionFlag.Swimming])
-            currentScore *= 2.2f;
-
-        IReadOnlyList<TeleportDestination> candidates =
-            data.FindUnlockedAetherytesByDistance(territoryId, targetPosition);
-        float teleportScore = candidates.Count == 0
-            ? float.PositiveInfinity
-            : HorizontalDistance(candidates[0].Position, targetPosition) + 100f;
-        return MathF.Min(currentScore, teleportScore);
     }
 
     private void UpdateStuckDetection(Vector3 playerPosition)

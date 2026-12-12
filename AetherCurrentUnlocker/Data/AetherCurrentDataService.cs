@@ -39,6 +39,9 @@ internal sealed class AetherCurrentDataService
     private readonly IDataManager data;
     private readonly IAetheryteList aetheryteList;
     private readonly IReadOnlyDictionary<uint, TerritoryProgress> territories;
+    private readonly TerritoryProgress[] orderedTerritories;
+    private readonly Dictionary<uint, TerritoryProgress[]> expansions;
+    private (uint TerritoryId, TerritoryMapInfo? Info) lastMap;
     private readonly IReadOnlyDictionary<ushort, string> questNamesEnglish;
     private readonly IReadOnlyDictionary<ushort, string> questNamesJapanese;
     private readonly IReadOnlyDictionary<ushort, string> questNamesGerman;
@@ -60,10 +63,12 @@ internal sealed class AetherCurrentDataService
         (questNamesGerman, _) = BuildQuestMetadata(ClientLanguage.German);
         (questNamesFrench, _) = BuildQuestMetadata(ClientLanguage.French);
         territories = BuildTerritories();
+        orderedTerritories = territories.Values.OrderBy(x => x.ExpansionId).ThenBy(x => x.TerritoryId).ToArray();
+        expansions = orderedTerritories.GroupBy(x => x.ExpansionId).ToDictionary(x => x.Key, x => x.ToArray());
     }
 
-    public IReadOnlyList<TerritoryProgress> GetAllTerritories() => territories.Values.OrderBy(x => x.ExpansionId).ThenBy(x => x.TerritoryId).ToList();
-    public IReadOnlyList<TerritoryProgress> GetExpansion(uint expansionId) => territories.Values.Where(x => x.ExpansionId == expansionId).OrderBy(x => x.TerritoryId).ToList();
+    public IReadOnlyList<TerritoryProgress> GetAllTerritories() => orderedTerritories;
+    public IReadOnlyList<TerritoryProgress> GetExpansion(uint expansionId) => expansions.GetValueOrDefault(expansionId) ?? [];
     public TerritoryProgress? GetTerritory(uint territoryId) => territories.GetValueOrDefault(territoryId);
     public string GetQuestName(ushort questId)
     {
@@ -74,7 +79,7 @@ internal sealed class AetherCurrentDataService
             "fr" => questNamesFrench,
             _ => questNamesEnglish,
         };
-        return names.GetValueOrDefault(questId, L.F("dynamic.quest", questId));
+        return names.TryGetValue(questId, out string? name) ? name : L.F("dynamic.quest", questId);
     }
     public System.Numerics.Vector3? GetQuestStartPosition(ushort questId, uint territoryId) =>
         questStartPositions.TryGetValue(questId, out var start) && start.TerritoryId == territoryId
@@ -99,6 +104,9 @@ internal sealed class AetherCurrentDataService
 
     public TerritoryMapInfo? GetMapInfo(uint territoryId)
     {
+        // Map metadata is static for this game session. Never retain a texture handle or a failed lookup.
+        if (lastMap.TerritoryId == territoryId && lastMap.Info != null)
+            return lastMap.Info;
         TerritoryType territory = data.GetExcelSheet<TerritoryType>().GetRow(territoryId);
         if (territory.Map.RowId == 0)
             return null;
@@ -115,7 +123,10 @@ internal sealed class AetherCurrentDataService
         string? texturePath = data.FileExists(mediumPath)
             ? mediumPath
             : data.FileExists(smallPath) ? smallPath : null;
-        return new(map, texturePath);
+        TerritoryMapInfo result = new(map, texturePath);
+        if (texturePath != null)
+            lastMap = (territoryId, result);
+        return result;
     }
 
     public unsafe bool IsCurrentUnlocked(uint currentId)
@@ -126,18 +137,18 @@ internal sealed class AetherCurrentDataService
 
     public bool IsQuestComplete(ushort questId) => QuestManager.IsQuestComplete(questId);
 
-    public IReadOnlyList<TeleportDestination> FindUnlockedAetherytesByDistance(
-        uint territoryId, System.Numerics.Vector3 targetPosition)
+    public List<TeleportDestination> ScanAetherytes(uint territoryId)
     {
         var listEntries = aetheryteList.Where(x => x.TerritoryId == territoryId).ToList();
         var sheet = data.GetExcelSheet<Aetheryte>(L.GameDataLanguage);
         int normalInTerritory = 0;
         int coordinateCount = 0;
-        List<(TeleportDestination Destination, float DistanceSquared)> destinations = [];
+        List<TeleportDestination> destinations = [];
+        var bakedEntries = AetheryteCatalog.Get(territoryId);
 
         // 実行時のLevel解決が0件でも動作するよう、同梱座標を必ず基準にする。
         // Dalamud一覧とExcelはSubIndexおよびローカライズ済み名称の補完にだけ使う。
-        foreach (TeleportDestination baked in AetheryteCatalog.Get(territoryId))
+        foreach (TeleportDestination baked in bakedEntries)
         {
             Aetheryte? excel = sheet.GetRowOrDefault(baked.AetheryteId);
             var matchingEntry = listEntries.FirstOrDefault(x => x.AetheryteId == baked.AetheryteId);
@@ -145,7 +156,7 @@ internal sealed class AetherCurrentDataService
             string? name = excel?.PlaceName.ValueNullable?.Name.ToString();
             if (string.IsNullOrWhiteSpace(name))
                 name = baked.Name;
-            AddDestination(new(baked.AetheryteId, subIndex, name, baked.Position));
+            destinations.Add(new(baked.AetheryteId, subIndex, name, baked.Position));
         }
 
         foreach (Aetheryte aetheryte in sheet)
@@ -165,7 +176,7 @@ internal sealed class AetherCurrentDataService
             coordinateCount++;
 
             // 同梱済みIDは検証用に数えるだけで、座標は安定した同梱値を優先する。
-            if (AetheryteCatalog.Get(territoryId).Any(x => x.AetheryteId == aetheryte.RowId))
+            if (bakedEntries.Any(x => x.AetheryteId == aetheryte.RowId))
                 continue;
 
             System.Numerics.Vector3 position = new(level.Value.X, level.Value.Y, level.Value.Z);
@@ -173,28 +184,19 @@ internal sealed class AetherCurrentDataService
             byte subIndex = matchingEntry?.SubIndex ?? 0;
             string name = aetheryte.PlaceName.ValueNullable?.Name.ToString()
                           ?? L.F("dynamic.aetheryte", aetheryte.RowId);
-            AddDestination(new(aetheryte.RowId, subIndex, name, position));
+            destinations.Add(new(aetheryte.RowId, subIndex, name, position));
         }
 
-        int bakedCount = AetheryteCatalog.Get(territoryId).Count;
+        int bakedCount = bakedEntries.Count;
         LastAetheryteScanStatus = L.F("data.aetheryteScan", territoryId, aetheryteList.Length,
             listEntries.Count, bakedCount, normalInTerritory, coordinateCount);
 
-        return destinations
-            .GroupBy(x => (x.Destination.AetheryteId, x.Destination.SubIndex))
-            .Select(x => x.OrderBy(y => y.DistanceSquared).First())
-            .OrderBy(x => x.DistanceSquared)
-            .Select(x => x.Destination)
-            .ToList();
-
-        void AddDestination(TeleportDestination destination)
-        {
-            float dx = destination.Position.X - targetPosition.X;
-            float dz = destination.Position.Z - targetPosition.Z;
-            // 「最寄り」はゲーム内地図上の水平距離で決める。
-            destinations.Add((destination, dx * dx + dz * dz));
-        }
+        return destinations;
     }
+
+    public IReadOnlyList<TeleportDestination> FindUnlockedAetherytesByDistance(
+        uint territoryId, System.Numerics.Vector3 targetPosition) =>
+        TravelDistances.OrderCandidates(ScanAetherytes(territoryId), targetPosition);
 
     public IReadOnlyList<TeleportDestination> GetUnlockedAetherytes(uint territoryId) =>
         FindUnlockedAetherytesByDistance(territoryId, System.Numerics.Vector3.Zero);

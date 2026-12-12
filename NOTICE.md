@@ -9,7 +9,7 @@ This project contains data and small adapted logic derived from
 GNU Affero General Public License version 3.
 
 The original Aether Current Navigator implementation and the downstream modifications were created
-by Roxyz0501 with AI assistance and last materially modified on 2026-08-20. Copyright in the reused
+by Roxyz0501 with AI assistance and last materially modified on 2026-12-12. Copyright in the reused
 Questionable material remains with its respective upstream copyright holders. This project is not
 presented as an official Questionable release.
 

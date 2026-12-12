@@ -24,6 +24,7 @@ foreach (string code in L.SupportedCodes)
 }
 
 Console.WriteLine("Localization checks passed for seven languages, resolver priority, migration, and format placeholders.");
+PerformanceChecks.Run();
 
 static void AssertMigration(Configuration config, ClientLanguage? game, string? ui, string expected, string name)
 {

@@ -27,6 +27,9 @@ internal sealed class MainWindow
     private readonly Configuration config;
     private readonly Action save;
     private readonly AetherCurrentDataService data;
+    private readonly Dictionary<uint, TerritoryReadout> readouts;
+    private readonly Func<uint, bool> readField;
+    private readonly Func<ushort, bool> readQuest;
     private readonly AutomationController automation;
     private readonly VNavmeshIpc vnav;
     private readonly QuestionableIpc questionable;
@@ -59,6 +62,9 @@ internal sealed class MainWindow
         this.config = config;
         this.save = save;
         this.data = data;
+        readouts = data.GetAllTerritories().ToDictionary(t => t.TerritoryId, t => new TerritoryReadout(t));
+        readField = data.IsCurrentUnlocked;
+        readQuest = data.IsQuestComplete;
         this.automation = automation;
         this.vnav = vnav;
         this.questionable = questionable;
@@ -210,7 +216,7 @@ internal sealed class MainWindow
                 if (territory == null)
                     ImGui.TextUnformatted(L.T("The current area has no Aether Current data.", "現在エリアには風脈データがありません。"));
                 else
-                    DrawTerritory(territory, true);
+                    DrawTerritory(territory, RefreshReadout(territory), true);
                 ImGui.EndTabItem();
             }
 
@@ -579,32 +585,42 @@ internal sealed class MainWindow
         ImGui.TextWrapped(L.T("Hover a number to view its Aether Current ID, unlock state, and in-game map coordinates.", "番号にマウスを合わせると風脈ID・解放状態・ゲーム内マップ座標を表示します。"));
     }
 
+    private TerritoryReadout RefreshReadout(TerritoryProgress territory)
+    {
+        TerritoryReadout result = readouts[territory.TerritoryId];
+        result.Refresh(readField, readQuest);
+        return result;
+    }
+
     private void DrawExpansion(uint expansionId, string name)
     {
         IReadOnlyList<TerritoryProgress> territories = data.GetExpansion(expansionId);
-        int fieldTotal = territories.Sum(x => x.FieldCurrents.Count);
-        int fieldDone = territories.Sum(x => x.FieldCurrents.Count(y => data.IsCurrentUnlocked(y.CurrentId)));
-        int questTotal = territories.Sum(x => x.QuestIds.Count);
-        int questDone = territories.Sum(x => x.QuestIds.Count(data.IsQuestComplete));
+        int fieldTotal = 0, fieldDone = 0, questTotal = 0, questDone = 0;
+        for (int i = 0; i < territories.Count; i++)
+        {
+            TerritoryReadout progress = RefreshReadout(territories[i]);
+            fieldTotal += progress.Fields.Length;
+            fieldDone += progress.FieldDone;
+            questTotal += progress.Quests.Length;
+            questDone += progress.QuestDone;
+        }
         bool complete = fieldDone == fieldTotal && questDone == questTotal;
         bool open = DrawProgressHeader(name, $"exp{expansionId}", fieldDone, fieldTotal, questDone, questTotal,
             complete ? ImGuiTreeNodeFlags.None : ImGuiTreeNodeFlags.DefaultOpen,
             expansionId == Settings.SelectedExpansion);
         if (open)
         {
-            foreach (TerritoryProgress territory in territories)
-                DrawTerritory(territory, false);
+            for (int i = 0; i < territories.Count; i++)
+                DrawTerritory(territories[i], readouts[territories[i].TerritoryId], false);
             ImGui.TreePop();
         }
     }
 
-    private void DrawTerritory(TerritoryProgress territory, bool defaultOpen)
+    private void DrawTerritory(TerritoryProgress territory, TerritoryReadout progress, bool defaultOpen)
     {
-        int fieldDone = territory.FieldCurrents.Count(x => data.IsCurrentUnlocked(x.CurrentId));
-        int questDone = territory.QuestIds.Count(data.IsQuestComplete);
         ImGuiTreeNodeFlags flags = defaultOpen ? ImGuiTreeNodeFlags.DefaultOpen : ImGuiTreeNodeFlags.None;
-        bool open = DrawProgressHeader(territory.Name, $"ter{territory.TerritoryId}", fieldDone,
-            territory.FieldCurrents.Count, questDone, territory.QuestIds.Count, flags);
+        bool open = DrawProgressHeader(territory.Name, $"ter{territory.TerritoryId}", progress.FieldDone,
+            territory.FieldCurrents.Count, progress.QuestDone, territory.QuestIds.Count, flags);
         if (open)
         {
             if (ImGui.BeginTable($"ProgressItems##{territory.TerritoryId}", 3,
@@ -615,9 +631,10 @@ internal sealed class MainWindow
                 ImGui.TableSetupColumn(L.T("Action", "操作"), ImGuiTableColumnFlags.WidthFixed, 38);
                 ImGui.TableHeadersRow();
 
-                foreach (FieldCurrent field in territory.FieldCurrents)
+                for (int i = 0; i < territory.FieldCurrents.Count; i++)
                 {
-                    bool done = data.IsCurrentUnlocked(field.CurrentId);
+                    FieldCurrent field = territory.FieldCurrents[i];
+                    bool done = progress.Fields[i];
                     ImGui.TableNextRow();
                     ImGui.TableSetColumnIndex(0);
                     ImGui.TextColored(done ? Green : Yellow, $"{(done ? "✓" : "○")} {L.T("Field", "フィールド")}");
@@ -634,9 +651,10 @@ internal sealed class MainWindow
                         ImGui.SetTooltip(L.T("Unlock this Aether Current", "この風脈を解放"));
                 }
 
-                foreach (ushort id in territory.QuestIds)
+                for (int i = 0; i < territory.QuestIds.Count; i++)
                 {
-                    bool done = data.IsQuestComplete(id);
+                    ushort id = territory.QuestIds[i];
+                    bool done = progress.Quests[i];
                     (string detail, Vector4 color) = GetQuestStatus(id, done);
                     ImGui.TableNextRow();
                     ImGui.TableSetColumnIndex(0);
