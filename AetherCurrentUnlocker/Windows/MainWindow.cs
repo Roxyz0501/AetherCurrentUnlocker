@@ -16,6 +16,20 @@ namespace AetherCurrentUnlocker.Windows;
 
 internal sealed class MainWindow
 {
+    internal static PluginCommand[] CreateCommandRows() =>
+    [
+        new(Plugin.Command, new InfoText(
+            "Open the main window.", "メイン画面を開きます。",
+            "Öffnet das Hauptfenster.", "Ouvre la fenêtre principale.",
+            "메인 창을 엽니다.", "打开主窗口。", "開啟主視窗。")),
+        new(Plugin.Command, new InfoText(
+            "Stop automation started by this plugin.", "このプラグインが開始した自動処理を停止します。",
+            "Stoppt die von diesem Plugin gestartete Automatisierung.", "Arrête l’automatisation lancée par ce plugin.",
+            "이 플러그인이 시작한 자동 작업을 중지합니다.", "停止此插件启动的自动操作。", "停止此外掛程式啟動的自動操作。"),
+            subcommands: [Plugin.StopSubcommand])
+    ];
+
+    private readonly StandardPluginCommands commandsTab = new(CreateCommandRows());
     private readonly StandardPluginInfo dependencyInfo = new(
         new("vnavmesh", "vnavmesh", true, new("Ground navigation", "地上経路探索", "Bodennavigation", "Navigation terrestre", "지상 경로 탐색", "地面寻路", "地面尋路")),
         new("Questionable", "Questionable", false, new("Aether Current quests", "風脈クエスト", "Windäther-Quests", "Quêtes des courants éthérés", "풍맥 퀘스트", "风脉任务", "風脈任務")),
@@ -240,8 +254,10 @@ internal sealed class MainWindow
                 DrawLanguageSettings,
                 L.T("Support", "支援"),
                 DrawSupport,
-                StandardPluginInfo.Title(config.Language ?? "en"),
-                () => dependencyInfo.Draw(pluginInterface, config.Language ?? "en"));
+                infoLabel: StandardPluginInfo.Title(L.Code),
+                drawInfo: () => dependencyInfo.Draw(pluginInterface, L.Code),
+                commandsLabel: StandardPluginCommands.Title(L.Code),
+                drawCommands: () => commandsTab.Draw(L.Code));
             ImGui.EndTabBar();
         }
     }
@@ -310,14 +326,6 @@ internal sealed class MainWindow
             settings.ShowDebugInformation = debug;
             save();
         }
-
-        DrawSectionTitle(L.T("Commands", "コマンド"));
-        ImGui.TextUnformatted("/acnav");
-        ImGui.SameLine();
-        ImGui.TextDisabled(L.T("Open the window", "ウィンドウを開く"));
-        ImGui.TextUnformatted("/acnav stop");
-        ImGui.SameLine();
-        ImGui.TextDisabled(L.T("Stop automation", "実行を停止"));
 
         if (settings.ShowDebugInformation)
         {

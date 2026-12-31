@@ -45,6 +45,21 @@ try {
         $entries = $actual -join ', '
         throw "Unexpected Release ZIP contents: $entries"
     }
+    $reader = [IO.StreamReader]::new($archive.GetEntry("$assemblyName.json").Open())
+    try { $packaged = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+    $source = Get-Content -LiteralPath (Join-Path $pluginRoot "$assemblyName\$assemblyName.json") -Raw -Encoding utf8 | ConvertFrom-Json
+    $metadata = Get-Content -LiteralPath (Join-Path $pluginRoot 'distribution\plugin-metadata.template.json') -Raw -Encoding utf8 | ConvertFrom-Json
+    foreach ($key in @('InternalName', 'Name', 'Author', 'DalamudApiLevel', 'Punchline', 'Description', 'RepoUrl', 'IconUrl')) {
+        if (-not $source.$key -or $source.$key -cne $packaged.$key -or $source.$key -cne $metadata.$key) {
+            throw "Release manifest mismatch: $key"
+        }
+    }
+    $url = "$($source.RepoUrl)/releases/download/v$version/$assemblyName-$version.zip"
+    if ($source.InternalName -cne $assemblyName -or $packaged.AssemblyVersion -cne $version -or
+        $metadata.AssemblyVersion -cne $version -or $metadata.DownloadLinkInstall -cne $url -or $metadata.DownloadLinkUpdate -cne $url) {
+        throw 'Release identity, version or download URLs do not match the project.'
+    }
+    Write-Output "Verified source, packaged manifest and distribution metadata for $assemblyName $version."
 } finally {
     $archive.Dispose()
 }

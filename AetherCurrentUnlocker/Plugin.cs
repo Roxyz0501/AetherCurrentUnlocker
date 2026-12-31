@@ -10,7 +10,8 @@ namespace AetherCurrentUnlocker;
 
 public sealed class Plugin : IDalamudPlugin
 {
-    private const string Command = "/acnav";
+    internal const string Command = "/acnav";
+    internal const string StopSubcommand = "stop";
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly ICommandManager commands;
     private readonly IFramework framework;
@@ -75,7 +76,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private void OnCommand(string _, string arguments)
     {
-        if (arguments.Trim().Equals("stop", StringComparison.OrdinalIgnoreCase))
+        if (arguments.Trim().Equals(StopSubcommand, StringComparison.OrdinalIgnoreCase))
             automation.Stop(L.T("Stopped by command.", "コマンドで停止しました"));
         else
             window.IsOpen = true;

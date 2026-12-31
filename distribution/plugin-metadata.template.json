@@ -2,11 +2,11 @@
   "Author": "Roxyz0501",
   "Name": "Aether Current Navigator",
   "InternalName": "AetherCurrentUnlocker",
-  "AssemblyVersion": "1.0.1.1",
-  "Description": "Shows field Aether Current and quest progress by expansion and area. It can process the current area or a selected expansion, using vnavmesh for field travel and Questionable for quests. Includes a map view, individual actions, route recalculation, and seven UI languages.",
+  "AssemblyVersion": "1.0.2.0",
+  "Description": "できること　エリアごとに風脈の進捗を確認し、フィールドの風脈と風脈クエストを自動で進められます。\n主な操作　メイン画面で「現在のフィールドを解放」を押すか、拡張を選んで「指定拡張をすべて解放」を押します。\n主なコマンド　/acnav でメイン画面を開き、/acnav stop で自動処理を停止します。\n\nFeatures — Track progress by area, automatically attune to field Aether Currents and complete Aether Current quests.\nHow to use — In the main window, click “Unlock current area” or choose an expansion and click “Unlock selected expansion”.\nCommands — /acnav opens the main window. /acnav stop stops automation.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
-  "Punchline": "Visualize and unlock Aether Currents across every expansion.",
+  "Punchline": "風脈の進捗確認と自動解放 / Track and unlock Aether Currents.",
   "Tags": [
     "aether-current",
     "quest",
@@ -14,7 +14,7 @@
     "utility"
   ],
   "RepoUrl": "https://github.com/Roxyz0501/AetherCurrentUnlocker",
-  "DownloadLinkInstall": "https://github.com/Roxyz0501/AetherCurrentUnlocker/releases/download/v1.0.1.1/AetherCurrentUnlocker-1.0.1.1.zip",
-  "DownloadLinkUpdate": "https://github.com/Roxyz0501/AetherCurrentUnlocker/releases/download/v1.0.1.1/AetherCurrentUnlocker-1.0.1.1.zip",
+  "DownloadLinkInstall": "https://github.com/Roxyz0501/AetherCurrentUnlocker/releases/download/v1.0.2.0/AetherCurrentUnlocker-1.0.2.0.zip",
+  "DownloadLinkUpdate": "https://github.com/Roxyz0501/AetherCurrentUnlocker/releases/download/v1.0.2.0/AetherCurrentUnlocker-1.0.2.0.zip",
   "IconUrl": "https://raw.githubusercontent.com/Roxyz0501/AetherCurrentUnlocker/main/AetherCurrentUnlocker/images/icon.png"
 }

@@ -1,3 +1,18 @@
+# 1.0.2.0 validation
+
+- The Release build succeeded with zero warnings and errors. The localization tests cover
+  command tokens, both full input strings, all seven languages, fallback, root-only and
+  empty lists. Existing progress, routing and configuration migration tests passed.
+- The three shared UI files match the workspace templates byte for byte.
+- A local headless ImGui check loaded the Release DLL, drew the five shared tabs and
+  clicked each tab. The order was Config, Commands, Information, Language settings, Support.
+  The Commands tab stayed selected across seven language changes. It displayed two rows
+  with separate command and subcommand columns. An in-memory clipboard callback captured
+  exactly `/acnav` and `/acnav stop` in all seven languages (14 button clicks).
+- The build script checked the three ZIP entries and compared the version, both listing
+  strings, repository and icon URLs against the source and distribution metadata.
+- No live game client, system clipboard or in-game font rendering was exercised.
+
 # 1.0.1.1 validation — 2026-12-12
 
 Run the Release localization test executable with DOTNET_TieredCompilation=0. SDK 10.0.401 on Windows.

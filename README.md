@@ -45,6 +45,8 @@ Open the window with `/acnav` or the Dalamud plugin-list button.
 
 ## Commands
 
+Open **Commands** next to **Config**. The copy icon on each row copies the full command, including any subcommand, without running it.
+
 - `/acnav` — open the main window.
 - `/acnav stop` — stop automation owned by this plugin.
 
@@ -52,7 +54,7 @@ Open the window with `/acnav` or the Dalamud plugin-list button.
 
 Config contains processing targets, expansion confirmation, travel mount, and debug display. Display language is always available in the separate **Language settings** tab.
 
-On the first launch only, the plugin checks the game client language first and the public Dalamud UI language second, then saves a concrete language. Supported values are **日本語**, **English**, **Deutsch**, **Français**, **한국어**, **简体中文**, and **繁體中文**. Unknown, unavailable, or ambiguous `zh` values fall back to English. There is no Auto setting. After initialization, the saved choice is never replaced by automatic detection, and changing it in Config applies immediately and persists.
+On the first launch only, the plugin checks the game client language first and the public Dalamud UI language second, then saves a concrete language. Supported values are **日本語**, **English**, **Deutsch**, **Français**, **한국어**, **简体中文**, and **繁體中文**. Unknown, unavailable, or ambiguous `zh` values fall back to English. There is no Auto setting. After initialization, the saved choice is never replaced by automatic detection, and changing it in **Language settings** applies immediately and persists.
 
 FFXIV provides official Excel/game names in Japanese, English, German, and French. Korean, Simplified Chinese, and Traditional Chinese localize plugin-owned text but display game-derived area, quest, aetheryte, and mount names in English. The current public Dalamud SDK does not expose a launcher-language service used by this plugin, so the launcher step is omitted after checking the game and Dalamud UI languages.
 

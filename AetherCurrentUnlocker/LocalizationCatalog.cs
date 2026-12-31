@@ -111,9 +111,6 @@ internal static class LocalizationCatalog
         A("Aether Current quests", "Windätherquellen-Aufträge", "Quêtes de courants éthérés", "풍맥 퀘스트", "风脉任务", "風脈任務");
         A("Confirm before running an expansion", "Vor Start einer Erweiterung bestätigen", "Confirmer avant de lancer une extension", "확장팩 실행 전 확인", "运行资料片前确认", "執行資料片前確認");
         A("Show debug information", "Debug-Informationen anzeigen", "Afficher les informations de débogage", "디버그 정보 표시", "显示调试信息", "顯示偵錯資訊");
-        A("Commands", "Befehle", "Commandes", "명령어", "命令", "指令");
-        A("Open the window", "Fenster öffnen", "Ouvrir la fenêtre", "창 열기", "打开窗口", "開啟視窗");
-        A("Stop automation", "Automatisierung stoppen", "Arrêter l'automatisation", "자동화 중지", "停止自动化", "停止自動化");
         A("Debug", "Debug", "Débogage", "디버그", "调试", "偵錯");
         A("Travel mount", "Reisereittier", "Monture de voyage", "이동 탈것", "移动坐骑", "移動坐騎");
         A("Mount used for travel", "Reittier für Reisen", "Monture utilisée pour le trajet", "이동에 사용할 탈것", "移动时使用的坐骑", "移動時使用的坐騎");

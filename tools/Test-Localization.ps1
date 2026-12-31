@@ -24,22 +24,25 @@ foreach ($sample in @('日本語', 'Français', '한국어', '简体中文', '�
 }
 
 $sharedTabs = Join-Path $root 'AetherCurrentUnlocker\Windows\StandardPluginTabs.cs'
-$canonicalTabs = Join-Path $root '..\templates\Dalamud\StandardPluginTabs.cs'
-if (Test-Path -LiteralPath $canonicalTabs) {
-    $pluginHash = (Get-FileHash -LiteralPath $sharedTabs -Algorithm SHA256).Hash
-    $canonicalHash = (Get-FileHash -LiteralPath $canonicalTabs -Algorithm SHA256).Hash
-    if ($pluginHash -ne $canonicalHash) { throw 'StandardPluginTabs.cs differs from the canonical workspace template.' }
+foreach ($file in @('StandardPluginTabs.cs', 'StandardPluginCommands.cs', 'StandardPluginInfo.cs')) {
+    $canonical = Join-Path $root "..\templates\Dalamud\$file"
+    if (Test-Path -LiteralPath $canonical) {
+        $pluginHash = (Get-FileHash -LiteralPath (Join-Path $root "AetherCurrentUnlocker\Windows\$file")).Hash
+        if ($pluginHash -ne (Get-FileHash -LiteralPath $canonical).Hash) { throw "$file differs from the canonical workspace template." }
+    }
 }
 $windowSource = Get-Content -LiteralPath (Join-Path $root 'AetherCurrentUnlocker\Windows\MainWindow.cs') -Raw
-foreach ($required in @('StandardPluginTabs.DrawStandardTrailingTabs', 'StandardPluginTabs.DrawLanguageSelector', 'StandardPluginTabs.DrawSupportContent')) {
+foreach ($required in @('StandardPluginTabs.DrawStandardTrailingTabs', 'StandardPluginTabs.DrawLanguageSelector', 'StandardPluginTabs.DrawSupportContent',
+        'StandardPluginCommands.Title(L.Code)', 'commandsTab.Draw(L.Code)', 'dependencyInfo.Draw(pluginInterface, L.Code)')) {
     if (-not $windowSource.Contains($required)) { throw "Required shared-tab integration is missing: $required" }
 }
 $sharedTabsSource = Get-Content -LiteralPath $sharedTabs -Raw
-$settingsPosition = $sharedTabsSource.IndexOf('{settingsLabel}###{settingsStableId}')
-$languagePosition = $sharedTabsSource.IndexOf('{languageSettingsLabel}###LanguageSettings')
-$supportPosition = $sharedTabsSource.IndexOf('{supportLabel}###Support')
-if ($settingsPosition -lt 0 -or $languagePosition -le $settingsPosition -or $supportPosition -le $languagePosition) {
-    throw 'Shared trailing tabs must be ordered Settings, Language settings, Support.'
+$position = -1
+foreach ($id in @('{settingsLabel}###{settingsStableId}', '{commandsLabel}###PluginCommandReference',
+        '{infoLabel}###DependencyInfo', '{languageSettingsLabel}###LanguageSettings', '{supportLabel}###Support')) {
+    $next = $sharedTabsSource.IndexOf($id, [StringComparison]::Ordinal)
+    if ($next -le $position) { throw "Missing or out-of-order shared tab: $id" }
+    $position = $next
 }
 
 dotnet run --project (Join-Path $root 'AetherCurrentUnlocker.LocalizationTests\AetherCurrentUnlocker.LocalizationTests.csproj') -c Release
